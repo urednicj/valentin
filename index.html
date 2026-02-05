@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Will You Be My Valentine?</title>
+
+  <style>
+    :root{
+      --accent:#ff3b7a;
+      --text:#1f1f1f;
+      --card: rgba(255,255,255,.86);
+    }
+
+    *{ box-sizing:border-box; }
+
+    body{
+      margin:0;
+      min-height:100vh;
+      display:grid;
+      place-items:center;
+      font-family: ui-rounded, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      color:var(--text);
+
+      /* ✅ Psyduck background */
+      background-image: url("psyduck-bg.jpg");
+      background-size: cover;
+      background-position: center;
+      background-attachment: fixed;
+
+      overflow:hidden;
+    }
+
+    /* darken a little so text pops */
+    body::before{
+      content:"";
+      position:fixed;
+      inset:0;
+      background: linear-gradient(to bottom, rgba(0,0,0,.10), rgba(0,0,0,.22));
+      z-index:0;
+      pointer-events:none;
+    }
+
+    .card{
+      position:relative;
+      z-index:1;
+      width:min(560px, 92vw);
+      padding:26px 20px;
+      border-radius:22px;
+      background:var(--card);
+      backdrop-filter: blur(10px);
+      box-shadow: 0 18px 60px rgba(0,0,0,.18);
+      border:1px solid rgba(255,255,255,.35);
+      text-align:center;
+    }
+
+    h1{
+      margin: 6px 0 8px;
+      font-size: clamp(26px, 4vw, 38px);
+      letter-spacing:.2px;
+    }
+
+    p{
+      margin: 0 0 16px;
+      font-size: 15.5px;
+      opacity:.92;
+    }
+
+    .btn-row{
+      display:flex;
+      gap:12px;
+      justify-content:center;
+      flex-wrap:wrap;
+      margin-top:10px;
+      position:relative;
+      min-height: 56px; /* helps when NO becomes absolute */
+    }
+
+    button{
+      border:0;
+      cursor:pointer;
+      padding: 12px 18px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 16px;
+      transition: transform .12s ease, box-shadow .12s ease, filter .12s ease;
+      user-select:none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* ✅ YES grows via CSS variable */
+    .yes{
+      --yesScale: 1;
+      background: linear-gradient(135deg, var(--accent), #ff2e6f);
+      color:white;
+      box-shadow: 0 14px 30px rgba(255,59,122,.35);
+      transform: translateY(0) scale(var(--yesScale));
+      transform-origin: center;
+    }
+    .yes:hover{
+      transform: translateY(-1px) scale(calc(var(--yesScale) * 1.02));
+    }
+    .yes:active{
+      transform: translateY(1px) scale(calc(var(--yesScale) * 0.99));
+    }
+
+    .no{
+      background: #ffffff;
+      color: #333;
+      box-shadow: 0 12px 24px rgba(0,0,0,.10);
+      border:1px solid rgba(0,0,0,.06);
+      position:relative;
+    }
+    .yes{ position: relative; z-index: 2; }
+    .no{ position: relative; z-index: 1; }
+    .no:hover{ transform: translateY(-1px); }
+    .no:active{ transform: translateY(1px); }
+
+    .tiny{
+      margin-top: 14px;
+      font-size: 12.5px;
+      opacity: .75;
+    }
+
+    /* ✅ "Yes" result overlay */
+    .overlay{
+      position:fixed;
+      inset:0;
+      display:none;
+      align-items:center;
+      justify-content:center;
+      background: rgba(0,0,0,.30);
+      backdrop-filter: blur(8px);
+      z-index:5;
+      padding:18px;
+    }
+    .overlay.show{ display:flex; }
+
+    .modal{
+      width:min(620px, 94vw);
+      background: rgba(255,255,255,.92);
+      border:1px solid rgba(255,255,255,.4);
+      border-radius: 24px;
+      box-shadow: 0 22px 80px rgba(0,0,0,.22);
+      padding: 18px 16px 16px;
+      text-align:center;
+      position:relative;
+      overflow:hidden;
+    }
+    .modal h2{
+      margin: 6px 0 10px;
+      font-size: clamp(20px, 3.4vw, 30px);
+    }
+
+    /* ✅ kiss image */
+    .kiss{
+      width: 100%;
+      max-height: 320px;
+      object-fit: cover;
+      border-radius: 18px;
+      border: 1px solid rgba(0,0,0,.08);
+      box-shadow: 0 14px 40px rgba(0,0,0,.16);
+      display:block;
+    }
+
+    .close{
+      margin-top: 12px;
+      background: #111;
+      color:#fff;
+      box-shadow:none;
+    }
+
+    canvas{
+      position:fixed;
+      inset:0;
+      pointer-events:none;
+      z-index:4;
+    }
+  </style>
+</head>
+
+<body>
+  <!-- Confetti -->
+  <canvas id="confetti"></canvas>
+
+  <main class="card" role="main">
+    <h1>Budeš můj valentýn lásko? 🥹
+    </h1>
+    <p>Psyduck by si to velmi přál a bobík taky 🥹</p>
+
+    <div class="btn-row" id="btnRow">
+      <button class="yes" id="yesBtn">Jop! 💖</button>
+      <button class="no" id="noBtn">Ne 🙈</button>
+    </div>
+
+    <div class="tiny">Tip co nemáš poslouchat: Zkus chytit ne 😄</div>
+  </main>
+
+  <!-- ✅ shows Psyduck + Snorlax kiss when YES -->
+  <div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="yayTitle">
+    <div class="modal">
+      <img class="kiss" src="psyduck-snorlax-kiss.jpg" alt="Psyduck and Snorlax kiss" />
+      <h2 id="yayTitle">Šikovnej bobi kliknul na jo 🥰</h2>
+      <p>It’s super effective. 💘</p>
+      <button class="close" id="closeBtn">Nemaš kam utéct bobiku 😈</button>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ✅ IMPORTANT:
+     * Put these image files in the SAME folder as this HTML, named exactly:
+     *  - psyduck-bg.jpg                 (your Psyduck wallpaper background)
+     *  - psyduck-snorlax-kiss.jpg       (the kissing image)
+     *
+     * If your filenames are different, just change the URLs in:
+     *  - body { background-image: url("...") }
+     *  - <img src="...">
+     */
+
+    const noBtn = document.getElementById("noBtn");
+    const yesBtn = document.getElementById("yesBtn");
+    const btnRow = document.getElementById("btnRow");
+    const overlay = document.getElementById("overlay");
+    const closeBtn = document.getElementById("closeBtn");
+
+    function rand(min, max){ return Math.random() * (max - min) + min; }
+
+    let noDodges = 0;
+
+    // ✅ YES grows each time NO dodges
+    let yesScale = 1;
+
+    function growYesButton(){
+      // BIG growth: each dodge multiplies size (feels way more dramatic)
+      yesScale = Math.min(8, yesScale * 1.18);  // cap=8x, multiplier=1.18x per dodge
+      yesBtn.style.setProperty("--yesScale", yesScale.toFixed(3));
+    }
+
+    function moveNoButton(){
+      const rect = btnRow.getBoundingClientRect();
+      const btnRect = noBtn.getBoundingClientRect();
+
+      const maxX = rect.width - btnRect.width;
+      const maxY = rect.height - btnRect.height;
+
+      const x = Math.max(0, Math.min(maxX, rand(0, maxX)));
+      const y = Math.max(0, Math.min(maxY, rand(0, maxY)));
+
+      noBtn.style.position = "absolute";
+      noBtn.style.left = x + "px";
+      noBtn.style.top = y + "px";
+
+      noDodges++;
+      growYesButton();
+
+      if(noDodges === 3) noBtn.textContent = "Vážně? 😳";
+      if(noDodges === 6) noBtn.textContent = "Aha? 🥺";
+      if(noDodges === 9) noBtn.textContent = "Pěkně zlej bobik teda 😭";
+    }
+
+    // dodge on hover (desktop) + on touchstart (mobile)
+    noBtn.addEventListener("mouseenter", moveNoButton);
+    noBtn.addEventListener("touchstart", (e) => {
+      e.preventDefault();
+      moveNoButton();
+    }, {passive:false});
+
+    // if they manage to click "No", dodge again 😄
+    noBtn.addEventListener("click", moveNoButton);
+
+    // YES -> show kiss + confetti
+    yesBtn.addEventListener("click", () => {
+      overlay.classList.add("show");
+      startConfetti();
+    });
+
+    closeBtn.addEventListener("click", () => {
+      overlay.classList.remove("show");
+    });
+
+    // ---------- confetti (simple canvas) ----------
+    const canvas = document.getElementById("confetti");
+    const ctx = canvas.getContext("2d");
+    let confetti = [];
+    let animId = null;
+    let startTime = 0;
+
+    function resize(){
+      canvas.width = window.innerWidth * devicePixelRatio;
+      canvas.height = window.innerHeight * devicePixelRatio;
+      ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    function makePiece(){
+      return {
+        x: rand(0, window.innerWidth),
+        y: rand(-20, -window.innerHeight * 0.3),
+        vx: rand(-2.2, 2.2),
+        vy: rand(2.8, 6.2),
+        r: rand(2, 5),
+        a: rand(0, Math.PI * 2),
+        va: rand(-0.15, 0.15),
+        color: `hsl(${Math.floor((rand(320, 30) + 360) % 360)} ${Math.floor(rand(70, 95))}% ${Math.floor(rand(55, 70))}%)`
+      };
+    }
+
+    function startConfetti(){
+      confetti = Array.from({length: 220}, makePiece);
+      startTime = performance.now();
+      if(animId) cancelAnimationFrame(animId);
+      animId = requestAnimationFrame(tick);
+    }
+
+    function tick(t){
+      const elapsed = t - startTime;
+      ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+
+      for(const p of confetti){
+        p.x += p.vx;
+        p.y += p.vy;
+        p.a += p.va;
+
+        p.vx *= 0.998;
+        p.vy = Math.min(p.vy + 0.02, 9);
+
+        if(p.y > window.innerHeight + 20){
+          p.y = rand(-60, -20);
+          p.x = rand(0, window.innerWidth);
+          p.vy = rand(2.8, 6.2);
+        }
+
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.a);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      if(elapsed < 4200 && overlay.classList.contains("show")){
+        animId = requestAnimationFrame(tick);
+      }else{
+        ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+        animId = null;
+      }
+    }
+  </script>
+</body>
+</html>
